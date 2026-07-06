@@ -221,12 +221,13 @@ func get_move_cost(cell: Vector2i, unit_kind: UnitKind) -> float:
 func get_noise_radius(cell: Vector2i) -> int:
 	return TERRAIN_NOISE_RADIUS[get_terrain(cell)]
 
-## Mostra brevemente un cerchio rosso (raggio reale del rumore) con un "!"
-## al centro sulla cella dove e' stato generato un rumore, poi svanisce.
+## Mostra brevemente un cerchio rosso (raggio reale del rumore, riempimento
+## leggero e bordo netto) con un "!" al centro sulla cella dove e' stato
+## generato un rumore, poi svanisce.
 func show_noise_marker(cell: Vector2i, radius_cells: int) -> void:
 	if radius_cells <= 0:
 		return
-	var circle := _make_noise_circle(radius_cells, Color(0.9, 0.15, 0.15, 0.18))
+	var circle := _make_noise_circle(radius_cells, Color(0.9, 0.15, 0.15, 0.1), Color(0.9, 0.15, 0.15, 0.85))
 	circle.position = cell_to_world(cell)
 	_noise_markers.add_child(circle)
 	_fade_and_free(circle, 1.0, 0.5)
@@ -253,7 +254,7 @@ func show_noise_preview(path: Array) -> void:
 		var radius := get_noise_radius(cell)
 		if radius <= 0:
 			continue
-		var circle := _make_noise_circle(radius, Color(0.95, 0.75, 0.15, 0.16))
+		var circle := _make_noise_circle(radius, Color(0.95, 0.75, 0.15, 0.1), Color(0.95, 0.75, 0.15, 0.85))
 		circle.position = cell_to_world(cell)
 		_noise_preview.add_child(circle)
 
@@ -261,12 +262,29 @@ func clear_noise_preview() -> void:
 	for child: Node in _noise_preview.get_children():
 		child.queue_free()
 
-func _make_noise_circle(radius_cells: int, color: Color) -> Polygon2D:
-	var circle := Polygon2D.new()
+## Cerchio con riempimento leggero (fill_color) e bordo netto (border_color)
+## attorno all'intera area, cosi' il confine resta ben visibile anche con
+## un riempimento quasi trasparente e piu' cerchi sovrapposti.
+func _make_noise_circle(radius_cells: int, fill_color: Color, border_color: Color) -> Node2D:
 	var radius_world: float = radius_cells * (GridConfig.TILE_SIZE.x / 2.0)
-	circle.polygon = _make_circle_points(radius_world)
-	circle.color = color
-	return circle
+	var points := _make_circle_points(radius_world)
+
+	var container := Node2D.new()
+
+	var fill := Polygon2D.new()
+	fill.polygon = points
+	fill.color = fill_color
+	container.add_child(fill)
+
+	var border := Line2D.new()
+	var closed_points := points.duplicate()
+	closed_points.append(points[0])
+	border.points = closed_points
+	border.width = 2.0
+	border.default_color = border_color
+	container.add_child(border)
+
+	return container
 
 func _make_circle_points(radius: float, segments: int = 24) -> PackedVector2Array:
 	var points := PackedVector2Array()
